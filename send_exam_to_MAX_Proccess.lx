@@ -96,7 +96,7 @@ begin(eventID, obj, extId, examDescr, REQ,
 
         //$throw(Str(@extId));
         //$throw(Str(@statusCode));
-        @error := "КРИТИЧЕСКАЯ ОШИБКА";// @result["Body"] -> {error};
+        @error :=  @result["Body"] -> {error};
         @message := @result["Body"] -> {message};
         //$throw(Str(@error));
 
