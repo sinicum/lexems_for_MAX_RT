@@ -2,7 +2,7 @@
 begin(obj, eventID, qr, extId, heal, rec, dec, examDescr,
     //  patAgreeID, phone, REQ, sectBD, sectMD, 
     // rso, headers, address, response, result, statusCode, json ,json2,
-    p, po, status, error_text, transactionId, str
+    p, po, statusCode, error, message, str
     )
 {
 {MedicalRecordID},
@@ -33,6 +33,7 @@ begin(obj, eventID, qr, extId, heal, rec, dec, examDescr,
 
         @examDescr := IsNull(@rec,"нет")  +char(13)+char(10)+ IsNull(@heal,"", "Лечение: "+@heal) +char(13)+char(10)+ IsNull(@dec,"", "Заключение: "+@dec);
 
+        // $throw(Str(@extId));
         // $throw(Str(@examDescr));
 
 
@@ -46,12 +47,41 @@ begin(obj, eventID, qr, extId, heal, rec, dec, examDescr,
 
         ///---------------------------- Результат выполнения процесса ----------------------------
 
-        @status := @po["status"];
-        @error_text := @po["error_text"];
-        @transactionId := @po["transactionId"];
+        @statusCode := @po["statusCode"];
+        @error := @po["error"];
+        @message := @po["message"];
+
+        // $throw(Str(@message));
+
+        if (@error <> Null() )
+        begin()
+
+            //--------- ОТПРАВКА СООБЩЕНИЯ КЛИЕНТУ SendMessageClient
+            begin(mbb,mbi,str, mb, p)
+                @str := "При попытке отправки рекомендаций в MAX произошла ошибка:"
+                + Char(13) + "status: " + Str(@statusCode)
+                + Char(13) + "message" + @message
+                + Char(13) + "Отправьте код - " + @extId + " администратору МИС.";
+                @mbb := 0; // MessageBoxButtons - 0-Ok
+                @mbi := 8; // MessageBoxIcon
+                @mb := new MessageBoxInfo(@str, "Уведомление об ошибке!", @mbb, @mbi); // 8 - Warning
+                @p := new Process("GenerateMessageBoxOnClient", @mb);
+                @p->Run()[@p];
+            end;
+
+        end
+        else
+        begin(mbb,mbi,str, mb, p)
+            @str := "Отправка рекомендаий в MAX произведена УСПЕШНО."
+            + Char(13) + "Ответ MAX: " + @message;
+            @mbb := 0; // MessageBoxButtons - 0-Ok
+            @mbi := 1; // MessageBoxIcon
+            @mb := new MessageBoxInfo(@str, Str(@extId), @mbb, @mbi); // 8 - Warning
+            @p := new Process("GenerateMessageBoxOnClient", @mb);
+            @p->Run()[@p];
+        end;
 
 
-        //print(@error_text);
 
 
     end ;
