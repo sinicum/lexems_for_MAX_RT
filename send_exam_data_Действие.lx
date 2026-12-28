@@ -2,7 +2,7 @@
 begin(obj, eventID, qr, extId, heal, rec, dec, examDescr,
     //  patAgreeID, phone, REQ, sectBD, sectMD, 
     // rso, headers, address, response, result, statusCode, json ,json2,
-     status,error_text, transactionId
+    p, po, status, error_text, transactionId, str
     )
 {
 {MedicalRecordID},
