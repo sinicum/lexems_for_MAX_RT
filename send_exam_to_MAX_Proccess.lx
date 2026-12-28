@@ -1,5 +1,5 @@
 // отправка осмотра врача
-begin(eventID, obj, extId, REQ,
+begin(eventID, obj, extId, examDescr, REQ,
     rso, headers, address, response, result, statusCode, json ,json2,
     status, error_text, transactionId)
 {
@@ -45,6 +45,9 @@ begin(eventID, obj, extId, REQ,
         error: string,
         message: string
     );
+
+    // try
+    // begin()
 
         @obj :=  @process->{Object};
         @extId := @process->{Parameters}["extId"];
@@ -154,4 +157,4 @@ begin(eventID, obj, extId, REQ,
     // end;
 
 
-    end
+// end;
