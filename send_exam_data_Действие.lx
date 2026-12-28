@@ -1,8 +1,9 @@
 // отправка осмотра врача
-begin(obj, eventID, qr, extId, heal, rec, dec, examDescr
-     patAgreeID, phone, REQ, sectBD, sectMD, 
-    rso, headers, address, response, result, statusCode, json ,json2,
-    status,error_text, transactionId)
+begin(obj, eventID, qr, extId, heal, rec, dec, examDescr,
+    //  patAgreeID, phone, REQ, sectBD, sectMD, 
+    // rso, headers, address, response, result, statusCode, json ,json2,
+     status,error_text, transactionId
+    )
 {
 {MedicalRecordID},
 {AmbulanceEvent / EventID},
@@ -30,9 +31,9 @@ begin(obj, eventID, qr, extId, heal, rec, dec, examDescr
         @rec := {.}->{Recomendations};
         @dec := {.}->{Decision};
 
-        @examDescr := IsNull(@rec,"нет")  +char(13)+char(10)+ IsNull(@heal,"", "Лечение: ") +char(13)+char(10)+ IsNull(@dec,"");
+        @examDescr := IsNull(@rec,"нет")  +char(13)+char(10)+ IsNull(@heal,"", "Лечение: "+@heal) +char(13)+char(10)+ IsNull(@dec,"", "Заключение: "+@dec);
 
-        $throw(Str(@examDescr));
+        // $throw(Str(@examDescr));
 
 
         @p := new Process("send_exam_to_MAX_Proccess",@obj);
