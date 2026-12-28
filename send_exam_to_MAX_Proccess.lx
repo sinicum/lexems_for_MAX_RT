@@ -1,7 +1,7 @@
 // отправка осмотра врача
 begin(eventID, obj, extId, examDescr, REQ,
     rso, headers, address, response, result, statusCode, json ,json2,
-    status, error_text, transactionId)
+    status, error, message)
 {
 {MedicalRecordID},
 {AmbulanceEvent / EventID},
@@ -61,20 +61,10 @@ begin(eventID, obj, extId, examDescr, REQ,
 
         @json := Replace(Replace(Str(@REQ,"Json"),"\"flags_\":\"1\",",""),"\"flags_\":\"1\"","") ;
         //$throw new ClientException(@json,"Тело запроса");
-        print(@json);
-
-
-        @headers:= new Hashtable();
-        @headers["Authorization"] := "Bearer hFwA0oGSsutG3rmx_MP-Vc7P0AoOPsPoMF7-aVE2wT4";
-        @headers["Content-Type"]:="application/json";
-
-        @address:="https://tmk-service.svyazgroup.ru/services/telemed/examination"; //
-                
-        
-
+       
 
         @rso:=new AKUZ.RABBIT_SEND_OBJECT(new Apartment());
-        @rso -> {QueueName}:="";
+        @rso -> {QueueName}:=Str(@extId);
         @rso -> {Content}:=Str(@json);
         @rso -> {RoutingKey}:="";
         @rso -> {Type}:= "MAX_SEND_EXAM_DATA";
@@ -87,7 +77,10 @@ begin(eventID, obj, extId, examDescr, REQ,
 
 
         // --------------------- ОТПРАВКА ЗАПРОСА ---------------------
-
+        @headers:= new Hashtable();
+        @headers["Authorization"] := "Bearer hFwA0oGSsutG3rmx_MP-Vc7P0AoOPsPoMF7-aVE2wT4";
+        @headers["Content-Type"]:="application/json";
+        @address:="https://tmk-service.svyazgroup.ru/services/telemed/examination"; //
 
         @response := $Send POST Request to @address with headers @headers data @REQ {externalId},{examDescr}  ;
 
@@ -102,31 +95,27 @@ begin(eventID, obj, extId, examDescr, REQ,
         //@json2 := Replace(Replace(str(@result["Body"],"Json"),"\"flags_\":\"1\",",""),"\"flags_\":\"1\"","") ;
 
         //$throw(Str(@extId));
-        $throw(Str(@statusCode));
+        //$throw(Str(@statusCode));
+        @error := @result["Body"] -> {error};
+        @message := @result["Body"] -> {message};
+        $throw(Str(@error));
 
 
-        // @rso:=new AKUZ.RABBIT_SEND_OBJECT(new Apartment());
-        // @rso -> {QueueName}:=@patAgreeID;
-        // @rso -> {Content}:=@json2;
-        // @rso -> {RoutingKey}:=@statusCode;
-        // @rso -> {Type}:="MAX_SEND_EXAM_RESPONSE";
-        // @rso -> {State}:=10;
-        // @rso -> {ContentEncoding}:="utf-8";
-        // @rso -> {CreateDateTime}:= param(CURRENT_DATE_TIME);
-        // @rso -> Save();
+        @rso:=new AKUZ.RABBIT_SEND_OBJECT(new Apartment());
+        @rso -> {QueueName}:= Str(@extId);
+        @rso -> {Content}:= @json2;
+        @rso -> {RoutingKey}:= @statusCode;
+        @rso -> {Type}:="MAX_SEND_EXAM_RESPONSE";
+        @rso -> {State}:=10;
+        @rso -> {ContentEncoding}:="utf-8";
+        @rso -> {CreateDateTime}:= param(CURRENT_DATE_TIME);
+        @rso -> Save();
 
-        
-        // @json2 :=  "{\"StateCode\":400,\"ErrorDescription\":\"Тело отправляемого запроса не имеет phoneNumber\"}";
-        if(@json2 Like "%transactionId%")
-        begin()
-            @status := True;
-            @transactionId := @json2;
-            //@transactionId:= @result["Body"]->{transactionId};
-        end;
 
-        if(@json2 Like "%ErrorDescription%")
-            @error_text:= @json2;
-            //@error_text:= @result["Body"]->{ErrorDescription};
+        @processOutput["statusCode"] := @statusCode;
+        @processOutput["error"] := @error;
+        @processOutput["message"]:= @message;
+
 
 
 
