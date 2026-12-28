@@ -58,10 +58,10 @@ begin(obj, eventID, qr, extId, heal, rec, dec, examDescr,
 
             //--------- ОТПРАВКА СООБЩЕНИЯ КЛИЕНТУ SendMessageClient
             begin(mbb,mbi,str, mb, p)
-                @str := "При попытке отправки рекомендаций в MAX произошла ошибка:"
-                + Char(13) + "status: " + Str(@statusCode)
-                + Char(13) + "message" + @message
-                + Char(13) + "Отправьте код - " + Str(@extId) + " администратору МИС.";
+                @str := "При попытке отправки рекомендаций"
+                + Char(13) +  "в MAX произошла ошибка: status: " + Str(@statusCode)
+                + Char(13) + "message: " + @message
+                + Char(13) + "Отправьте код externalId: " + Str(@extId) + " администратору МИС.";
                 @mbb := 0; // MessageBoxButtons - 0-Ok
                 @mbi := 8; // MessageBoxIcon
                 @mb := new MessageBoxInfo(@str, "Уведомление об ошибке!", @mbb, @mbi); // 8 - Warning
