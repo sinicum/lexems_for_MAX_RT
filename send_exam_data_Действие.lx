@@ -1,0 +1,188 @@
+// отправка осмотра врача
+begin(eventID, qr, extId, heal, rec, dec,
+    obj, patAgreeID, phone, REQ, sectBD, sectMD, 
+    rso, headers, address, response, result, statusCode, json ,json2,
+    status,error_text, transactionId)
+{
+{MedicalRecordID},
+{AmbulanceEvent / EventID},
+{Healing},
+{Recomendations},
+{Decision}
+}
+    // ------------- структура тела запроса в JSON -------------
+    // {
+    //     "externalId": "6789a8e2-4098-445b-a53a-5edced49a4ea", // Идентификатор Записи
+    //     "examDescr": "текст осмотра"
+    // }
+
+    //-------------  СОЗДАНИЕ СТРУКТУРЫ СУЩНОСТЕЙ  -------------//
+
+
+    declare MAX.SEND_EXAM_DATA(
+        externalId:string,
+        examDescr:string
+    );
+
+    // ------------- структура тела ответа в JSON -------------
+    // успешный запрос/ответ:
+    // {
+    //   "status": "success",
+    //   "id": "da84baea-7d61-4f18-a05f-976dfeee15f3"
+    //   "externalId": "6cef58f5-0c09-453d-9d4a-771cb605722c",
+    //   "message"
+    // }
+    // ели у них ошибка:
+    // {
+    //   "status": 400,
+    //   "error": "Unauthorized",
+    //   "message":"Нет доступа к сервису ТМК: неверный ключ доступа МИС. Обратитесь к администратору МИС."
+    // }
+
+    declare MAX.SEND_EXAM_RESPONSE(
+        status: string,
+        id: string,
+        externalId: string,
+        error: string,
+        message: string
+    );
+
+$throw(Str({.}->{MedicalRecordID}));
+
+    @eventID := {.}->{AmbulanceEvent / EventID};
+    
+    @qr := query top 1 {EntryBaseID} from "AKUZ.ENTRY_TO_TELECONSULTATION" where {AmbulanceEvent / EventID} = @eventID ;
+    if (@qr->Count()>0) 
+    begin()
+
+    // try
+    // begin()
+
+        //@obj :=  {.};
+        //$throw(Str({.}->{MedicalRecordID}));
+
+        // 
+        @extId := @qr[0]->{EntryBaseID};
+        @heal := {.}->{Healing};
+        @rec := {.}->{Recomendations};
+        @dec := {.}->{Decision};
+
+        $throw(Str(@extId));
+
+
+        
+
+        //---------- ЗАПОЛНЕНИЕ СТРУКТУРЫ ЗАПРОСА --------------
+        @REQ := new MAX.SEND_EXAM_DATA();
+        @REQ -> {externalId} := @extId ;
+        @REQ -> {examDescr} :=  IsNull(@rec,"нет")  +char(13)+char(10)+ IsNull(@heal,"", "Лечение: ")+ IsNull(@dec,"");
+
+        @json := Replace(Replace(Str(@REQ,"Json"),"\"flags_\":\"1\",",""),"\"flags_\":\"1\"","") ;
+        //$throw new ClientException(@json,"Тело запроса");
+        print(@json);
+
+
+        @headers:= new Hashtable();
+        //@headers["Authorization"] := "Basic 0JDQtNC80LjQvdC40YHRgtGA0LDRgtC+0YA6";
+        @headers["Content-Type"]:="application/json";
+
+        @address:="https://tmk-service.svyazgroup.ru/services/telemed/examination"; //
+                
+        $throw(Str(@json));
+
+
+        // @rso:=new AKUZ.RABBIT_SEND_OBJECT(new Apartment());
+        // @rso -> {QueueName}:=@patAgreeID;
+        // @rso -> {Content}:=Str(@json);
+        // @rso -> {RoutingKey}:="";
+        // @rso -> {Type}:= "MAX_SEND_EXAM_DATA";
+        // @rso -> {State}:=10;
+        // @rso -> {ContentEncoding}:="utf-8";
+        // @rso -> {CreateDateTime}:= param(CURRENT_DATE_TIME);
+        // @rso -> Save();
+
+
+        // --------------------- ОТПРАВКА ЗАПРОСА ---------------------
+
+
+        @response := $Send POST Request to @address with headers @headers data @REQ {externalId},{examDescr}  ;
+
+        @result:=$Expect unsafe "MAX.SEND_EXAM_RESPONSE" From @response inbody as json;
+        //////////////////////////////////////////////////////////////////////////
+            // ПРИМЕР посадить ответ в текст
+            // @result:=$Expect unsafe "string" From @response inbody;
+            // @json2:=@result["Response"]->{Body};    
+
+        
+        @statusCode:= @result["Response"]->{StatusCode}; // 200 - Работает
+        //@json2 := Replace(Replace(str(@result["Body"],"Json"),"\"flags_\":\"1\",",""),"\"flags_\":\"1\"","") ;
+
+        //$throw(Str(@extId));
+        $throw(Str(@statusCode));
+
+
+        // @rso:=new AKUZ.RABBIT_SEND_OBJECT(new Apartment());
+        // @rso -> {QueueName}:=@patAgreeID;
+        // @rso -> {Content}:=@json2;
+        // @rso -> {RoutingKey}:=@statusCode;
+        // @rso -> {Type}:="MAX_SEND_EXAM_RESPONSE";
+        // @rso -> {State}:=10;
+        // @rso -> {ContentEncoding}:="utf-8";
+        // @rso -> {CreateDateTime}:= param(CURRENT_DATE_TIME);
+        // @rso -> Save();
+
+        
+        // @json2 :=  "{\"StateCode\":400,\"ErrorDescription\":\"Тело отправляемого запроса не имеет phoneNumber\"}";
+        if(@json2 Like "%transactionId%")
+        begin()
+            @status := True;
+            @transactionId := @json2;
+            //@transactionId:= @result["Body"]->{transactionId};
+        end;
+
+        if(@json2 Like "%ErrorDescription%")
+            @error_text:= @json2;
+            //@error_text:= @result["Body"]->{ErrorDescription};
+
+
+        @p := new Process("send_exam_to_MAX",@obj);
+        @p->{Parameters}["patAgreeID"] := @patAgreeID;
+        @p->{Parameters}["phone"] := @phone;
+        @po := @p -> Run();
+
+        ///---------------------------- ОТПРАВКА ЗАПРОСА с СЕРВЕРА ----------------------------
+        ////////////   СЕРВЕРНАЯ ЧАСТЬ   ////////////
+
+        ///---------------------------- Результат выполнения процесса ----------------------------
+
+        @status := @po["status"];
+        @error_text := @po["error_text"];
+        @transactionId := @po["transactionId"];
+
+
+        //print(@error_text);
+
+
+    end ;
+    // catch(ex)
+    // begin()
+    //     // @err := @ex->{InnerException};
+    //     // while (RegExMatch("--> ", @err, "All")->Count()-1 >0 )
+    //     //     @err := SubString(@err,IndexOf(@err,"--> ")+4,StringLen(@err));
+
+    //     // @HospExamsList->{error} := SubString(@err,IndexOf(@err,":")+2,IndexOf(@err,Char(13))-IndexOf(@err,":")-2 );
+
+    //     // @response.StatusCode := 500;
+    //     // return(@HospExamsList);
+    //     @json2 := Str( @ex -> {InnerException});
+    //     @err :=  @ex -> {Message};
+    //     //------------  Отправка сообщения
+    //     // @p := new Process("SendMessageClient");
+    //     // @p->{Parameters}["Session"] := param(USER_SESSION_ID);
+    //     // @p->{Parameters}["Caption"] := "Ошибка";
+    //     // @p->{Parameters}["Message"] := @err;
+    //     // @p-> Run();
+    // end;
+
+
+    end
