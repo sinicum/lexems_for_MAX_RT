@@ -92,13 +92,13 @@ begin(eventID, obj, extId, examDescr, REQ,
 
         
         @statusCode:= @result["Response"]->{StatusCode}; // 200 - Работает
-        //@json2 := Replace(Replace(str(@result["Body"],"Json"),"\"flags_\":\"1\",",""),"\"flags_\":\"1\"","") ;
+        @json2 := Replace(Replace(str(@result["Body"],"Json"),"\"flags_\":\"1\",",""),"\"flags_\":\"1\"","") ;
 
         //$throw(Str(@extId));
         //$throw(Str(@statusCode));
-        @error := @result["Body"] -> {error};
+        @error := "КРИТИЧЕСКАЯ ОШИБКА";// @result["Body"] -> {error};
         @message := @result["Body"] -> {message};
-        $throw(Str(@error));
+        //$throw(Str(@error));
 
 
         @rso:=new AKUZ.RABBIT_SEND_OBJECT(new Apartment());
@@ -117,14 +117,7 @@ begin(eventID, obj, extId, examDescr, REQ,
         @processOutput["message"]:= @message;
 
 
-
-
-
-
-        //print(@error_text);
-
-
-    end ;
+    //end 
     // catch(ex)
     // begin()
     //     // @err := @ex->{InnerException};
@@ -145,5 +138,4 @@ begin(eventID, obj, extId, examDescr, REQ,
     //     // @p-> Run();
     // end;
 
-
-// end;
+end;
