@@ -83,7 +83,7 @@ begin(eventID, obj, extId, examDescr, REQ,
         @rso -> {CreateDateTime}:= param(CURRENT_DATE_TIME);
         @rso -> Save();
 
-        $throw(Str(@json));
+        // $throw(Str(@json));
 
 
         // --------------------- ОТПРАВКА ЗАПРОСА ---------------------
