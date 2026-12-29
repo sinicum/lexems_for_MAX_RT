@@ -1,5 +1,5 @@
 // отправка осмотра врача
-begin(obj, eventID, qr, extId, heal, rec, dec, examDescr,
+begin(obj, mrID, eventID, qrExamRE, qrEntry, extId, heal, rec, dec, examDescr,
     //  patAgreeID, phone, REQ, sectBD, sectMD, 
     // rso, headers, address, response, result, statusCode, json ,json2,
     p, po, statusCode, error, message, str
@@ -13,10 +13,16 @@ begin(obj, eventID, qr, extId, heal, rec, dec, examDescr,
 }
     @obj := {.};
 
+    @mrID := @obj->{MedicalRecordID};
+    @qrExamRE := query top 1 {Healing},{Recomendations},{Decision} 
+                from "AKUZ.MEDICAL_EXAMINATION_RE" 
+                where {MedicalExaminationMain / MedicalRecordID} = @mrID
+                order by {ExaminationTime} desc;
 
-    @eventID := {.}->{AmbulanceEvent / EventID};
-    @qr := query top 1 {EntryBaseID} from "AKUZ.ENTRY_TO_TELECONSULTATION" where {AmbulanceEvent / EventID} = @eventID ;
-    if (@qr->Count()>0) 
+    @eventID := @obj->{AmbulanceEvent / EventID};
+    @qrEntry := query top 1 {EntryBaseID} from "AKUZ.ENTRY_TO_TELECONSULTATION" where {AmbulanceEvent / EventID} = @eventID ;
+
+    if (@qrExamRE->Count()>0 and @qrEntry->Count()>0) 
     begin()
 
     // try
@@ -26,10 +32,10 @@ begin(obj, eventID, qr, extId, heal, rec, dec, examDescr,
         //$throw(Str({.}->{MedicalRecordID}));
 
         // 
-        @extId := @qr[0]->{EntryBaseID};
-        @heal := {.}->{Healing};
-        @rec := {.}->{Recomendations};
-        @dec := {.}->{Decision};
+        @extId := @qrEntry[0]->{EntryBaseID};
+        @heal := @qrExamRE[0]->{Healing};
+        @rec := @qrExamRE[0]->{Recomendations};
+        @dec := @qrExamRE[0]->{Decision};
 
         @examDescr := IsNull(@rec,"нет")  +char(13)+char(10)+ IsNull(@heal,"", "Лечение: "+@heal) +char(13)+char(10)+ IsNull(@dec,"", "Заключение: "+@dec);
 
@@ -37,7 +43,7 @@ begin(obj, eventID, qr, extId, heal, rec, dec, examDescr,
         // $throw(Str(@examDescr));
 
 
-        @p := new Process("send_exam_to_MAX_Proccess",@obj);
+        @p := new Process("send_exam_to_MAX_Proccess",@qrEntry[0]);
         @p->{Parameters}["extId"] := @extId;
         @p->{Parameters}["examDescr"] := @examDescr;
         @po := @p -> Run();
@@ -76,7 +82,7 @@ begin(obj, eventID, qr, extId, heal, rec, dec, examDescr,
             + Char(13) + "Ответ MAX: " + @message;
             @mbb := 0; // MessageBoxButtons - 0-Ok
             @mbi := 1; // MessageBoxIcon
-            @mb := new MessageBoxInfo(@str, Str(@extId), @mbb, @mbi); // 8 - Warning
+            @mb := new MessageBoxInfo(@str, "Уведомление", @mbb, @mbi); // 8 - Warning
             @p := new Process("GenerateMessageBoxOnClient", @mb);
             @p->Run()[@p];
         end;
